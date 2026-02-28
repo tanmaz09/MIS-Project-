@@ -1,0 +1,75 @@
+Hello! I'm your Travel Planner Agent. How can I assist with your trip? (Type 'goodbye' to exit)
+You: Plan a trip to Tokyo
+Agent: Itinerary for Tokyo: Attractions - Shrines, food markets. Weather: Sunny. Total cost: $1200. Based on your past trip, I added similar activities.
+  1. Book this trip
+  2. Get more details (flights, hotels, etc.)
+  3. Suggest similar destinations
+  4. Compare with another destination
+  5. Modify itinerary (e.g., add activities)
+  6. Cancel
+Guidance: Type the number of your choice (e.g., 1) to proceed, or ask a follow-up question.
+You: 2
+Agent: More details for Tokyo: Rating 4.5, Estimated flights $500, Hotels $300, Best time to visit: Anytime.
+  1. Book now
+  2. Back to itinerary
+  3. Ask about costs
+  4. Modify details
+Guidance: Type the number of your choice (e.g., 1).
+You: 1
+Agent: Booking confirmed for user1 to Tokyo. Reference: 4827. (This is a simulation; no real booking occurred.)
+  1. Plan another trip
+  2. View booking details
+  3. Update profile
+  4. Exit
+Guidance: Type the number of your choice (e.g., 1) or say 'goodbye'.
+You: 2
+Agent: Booking details: Destination Tokyo, Reference 4827, Status: Confirmed.
+  1. Modify booking
+  2. Cancel booking
+  3. Back
+Guidance: Type the number of your choice (e.g., 1).
+You: Plan a trip to London
+Agent: Information for 'London' is currently unavailable in our database. We apologize for the inconvenience. Available destinations include: Tokyo, Paris, New York, Sydney.
+  1. Choose from available destinations
+  2. Suggest a new destination to add
+  3. Go back to main menu
+Guidance: Type the number of your choice (e.g., 1) or specify another destination.
+You: 1
+Agent: Available destinations: Tokyo, Paris, New York, Sydney. Which one interests you?
+  1. Plan trip to Tokyo
+  2. Plan trip to Paris
+  3. Plan trip to New York
+  4. Plan trip to Sydney
+  5. Go back
+Guidance: Type the number (e.g., 1 for Tokyo) or specify a destination.
+You: 3
+Agent: Itinerary for New York: Attractions - Statue of Liberty, Broadway. Weather: Cloudy. Total cost: $800.
+  1. Book this trip
+  2. Get more details (flights, hotels, etc.)
+  3. Suggest similar destinations
+  4. Compare with another destination
+  5. Modify itinerary (e.g., add activities)
+  6. Cancel
+Guidance: Type the number of your choice (e.g., 1) to proceed, or ask a follow-up question.
+You: 4
+Agent: Which destination would you like to compare with?
+  1. List destinations
+  2. Specify one
+Guidance: Type 1 or provide a name.
+You: Paris
+Agent: Itinerary for Paris: Attractions - Eiffel Tower, Louvre. Weather: Rainy. Total cost: $1000. Based on your past trip, I added similar activities.
+  1. Book this trip
+  2. Get more details (flights, hotels, etc.)
+  3. Suggest similar destinations
+  4. Compare with another destination
+  5. Modify itinerary (e.g., add activities)
+  6. Cancel
+Guidance: Type the number of your choice (e.g., 1) to proceed, or ask a follow-up question.
+You: Check my profile
+Agent: Your profile: Budget $1500.0, Preferences: beaches, culture, History: Paris, Tokyo.
+  1. Update budget
+  2. Update preferences
+  3. Back
+Guidance: Type the number of your choice (e.g., 1).
+You: goodbye
+Agent: Goodbye! Safe travels.
