@@ -1,0 +1,338 @@
+# Travel Planner Agent 
+# This version guides users clearly on available options, states unavailable data explicitly, and increases interaction with more questions/options.
+# Responses include prompts like "Type the number of your choice (e.g., 1) or ask a new question."
+
+
+# Install necessary libraries (NLTK for NLP)
+!pip install nltk
+
+import sqlite3
+import requests  # For mock API calls
+import random  # For simulating decisions
+from nltk.tokenize import word_tokenize
+from nltk.corpus import stopwords
+import nltk
+
+# Download NLTK data
+nltk.download('punkt')
+nltk.download('stopwords')
+
+# Database setup (in-memory for Colab simplicity; persists during session)
+conn = sqlite3.connect(':memory:')  # Use ':memory:' for temporary DB in Colab
+cursor = conn.cursor()
+cursor.execute('''CREATE TABLE IF NOT EXISTS user_profiles (
+    user_id TEXT PRIMARY KEY,
+    budget REAL,
+    preferences TEXT,
+    history TEXT
+)''')
+cursor.execute('''CREATE TABLE IF NOT EXISTS destinations (
+    name TEXT PRIMARY KEY,
+    cost REAL,
+    rating REAL,
+    weather TEXT
+)''')
+# Sample data insertion
+cursor.execute("INSERT OR IGNORE INTO user_profiles VALUES ('user1', 1500.0, 'beaches, culture', 'Paris, Tokyo')")
+cursor.execute("INSERT OR IGNORE INTO destinations VALUES ('Tokyo', 1200.0, 4.5, 'Sunny')")
+cursor.execute("INSERT OR IGNORE INTO destinations VALUES ('Paris', 1000.0, 4.8, 'Rainy')")
+cursor.execute("INSERT OR IGNORE INTO destinations VALUES ('New York', 800.0, 4.2, 'Cloudy')")
+cursor.execute("INSERT OR IGNORE INTO destinations VALUES ('Sydney', 1300.0, 4.6, 'Warm')")
+conn.commit()
+
+# Knowledge base (dict for destinations)
+destination_kb = {
+    "Tokyo": {"cost": 1200, "attractions": "Shrines, food markets", "weather": "Sunny"},
+    "Paris": {"cost": 1000, "attractions": "Eiffel Tower, Louvre", "weather": "Rainy"},
+    "New York": {"cost": 800, "attractions": "Statue of Liberty, Broadway", "weather": "Cloudy"},
+    "Sydney": {"cost": 1300, "attractions": "Opera House, beaches", "weather": "Warm"}
+}
+
+class TravelAgent:
+    def __init__(self, user_id):
+        self.user_id = user_id
+        self.load_profile()
+        self.stop_words = set(stopwords.words('english'))
+        self.current_destination = None  # Track last planned destination for options
+        self.last_response = None  # Store last response for context
+
+    def load_profile(self):
+        cursor.execute("SELECT budget, preferences, history FROM user_profiles WHERE user_id=?", (self.user_id,))
+        result = cursor.fetchone()
+        if result:
+            self.budget, self.preferences, self.history = result
+        else:
+            self.budget, self.preferences, self.history = 1000.0, "general", ""
+
+    def process_query(self, text):
+        tokens = [word for word in word_tokenize(text.lower()) if word not in self.stop_words]
+        # Simple intent detection
+        if "plan" in tokens and "trip" in tokens:
+            destination = self.extract_destination(tokens)
+            if destination:
+                self.current_destination = destination
+                return self.plan_trip(destination)
+            else:
+                return {
+                    "message": "Please specify a destination. For example: 'Plan a trip to Tokyo'.",
+                    "options": [
+                        "1. List all available destinations",
+                        "2. Ask about my budget or preferences",
+                        "3. Something else"
+                    ],
+                    "guidance": "Type the number of your choice (e.g., 1) or ask a new question."
+                }
+        elif "book" in tokens:
+            return self.book_trip()
+        elif "goodbye" in tokens or "exit" in tokens:
+            return {"message": "Goodbye! Safe travels.", "options": [], "guidance": ""}
+        else:
+            return {
+                "message": "How can I help with your travel plans?",
+                "options": [
+                    "1. Plan a trip",
+                    "2. Check my profile (budget, preferences)",
+                    "3. View trip history",
+                    "4. Something else"
+                ],
+                "guidance": "Type the number of your choice (e.g., 1) or describe what you need."
+            }
+
+    def extract_destination(self, tokens):
+        for token in tokens:
+            if token.capitalize() in destination_kb:
+                return token.capitalize()
+        return None
+
+    def plan_trip(self, destination):
+        if destination not in destination_kb:
+            return {
+                "message": f"Information for '{destination}' is currently unavailable in our database. We apologize for the inconvenience. Available destinations include: {', '.join(destination_kb.keys())}.",
+                "options": [
+                    "1. Choose from available destinations",
+                    "2. Suggest a new destination to add",
+                    "3. Go back to main menu"
+                ],
+                "guidance": "Type the number of your choice (e.g., 1) or specify another destination."
+            }
+        
+        data = destination_kb[destination]
+        # Check budget and preferences
+        if data['cost'] > self.budget:
+            alternatives = [d for d in destination_kb if destination_kb[d]['cost'] <= self.budget]
+            if alternatives:
+                alt = random.choice(alternatives)
+                return {
+                    "message": f"{destination} costs ${data['cost']}, which exceeds your budget of ${self.budget}. As an alternative, I suggest {alt} for ${destination_kb[alt]['cost']}.",
+                    "options": [
+                        "1. Plan trip to " + alt,
+                        "2. Choose another destination",
+                        "3. Adjust my budget",
+                        "4. View my profile",
+                        "5. Cancel"
+                    ],
+                    "guidance": "Type the number of your choice (e.g., 1) to proceed, or ask a question."
+                }
+            else:
+                return {
+                    "message": f"{destination} is over your budget, and no suitable alternatives are available within ${self.budget}.",
+                    "options": [
+                        "1. Adjust my budget",
+                        "2. View available destinations",
+                        "3. Cancel"
+                    ],
+                    "guidance": "Type the number of your choice (e.g., 1) or let me know how else I can help."
+                }
+        
+        # Simulate real-time check (mock API)
+        weather = self.get_weather(destination)
+        itinerary = f"Itinerary for {destination}: Attractions - {data['attractions']}. Weather: {weather}. Total cost: ${data['cost']}."
+        
+        # Personalize based on history
+        if destination in self.history:
+            itinerary += " Based on your past trip, I added similar activities."
+        
+        return {
+            "message": itinerary,
+            "options": [
+                "1. Book this trip",
+                "2. Get more details (flights, hotels, etc.)",
+                "3. Suggest similar destinations",
+                "4. Compare with another destination",
+                "5. Modify itinerary (e.g., add activities)",
+                "6. Cancel"
+            ],
+            "guidance": "Type the number of your choice (e.g., 1) to proceed, or ask a follow-up question."
+        }
+
+    def get_weather(self, destination):
+        # Mock API call (in reality, use OpenWeatherMap)
+        return destination_kb.get(destination, {}).get('weather', 'Unknown')
+
+    def book_trip(self):
+        if not self.current_destination:
+            return {
+                "message": "No trip planned yet. Please plan a trip first.",
+                "options": ["1. Plan a trip now", "2. Go back"],
+                "guidance": "Type 1 to start planning."
+            }
+        # Simulate booking
+        confirmation = f"Booking confirmed for {self.user_id} to {self.current_destination}. Reference: {random.randint(1000,9999)}. (This is a simulation; no real booking occurred.)"
+        return {
+            "message": confirmation,
+            "options": [
+                "1. Plan another trip",
+                "2. View booking details",
+                "3. Update profile",
+                "4. Exit"
+            ],
+            "guidance": "Type the number of your choice (e.g., 1) or say 'goodbye'."
+        }
+
+    def handle_option(self, option_num):
+        if not self.last_response or not self.last_response.get("options"):
+            return {
+                "message": "No options available right now. Please enter a new query.",
+                "options": [],
+                "guidance": "Ask me anything about travel planning."
+            }
+        
+        options = self.last_response["options"]
+        if option_num < 1 or option_num > len(options):
+            return {
+                "message": "Invalid option. Please choose a valid number from the list below.",
+                "options": self.last_response["options"],
+                "guidance": self.last_response.get("guidance", "Type the number of your choice.")
+            }
+        
+        choice = options[option_num - 1]
+        if "Book this trip" in choice or "Book now" in choice:
+            return self.book_trip()
+        elif "Get more details" in choice:
+            if self.current_destination:
+                data = destination_kb[self.current_destination]
+                details = f"More details for {self.current_destination}: Rating {data.get('rating', 'N/A')}, Estimated flights $500, Hotels $300, Best time to visit: Anytime."
+                return {
+                    "message": details,
+                    "options": [
+                        "1. Book now",
+                        "2. Back to itinerary",
+                        "3. Ask about costs",
+                        "4. Modify details"
+                    ],
+                    "guidance": "Type the number of your choice (e.g., 1)."
+                }
+            else:
+                return {
+                    "message": "No destination selected. Please plan a trip first.",
+                    "options": ["1. Plan a trip"],
+                    "guidance": "Type 1 to start."
+                }
+        elif "Suggest alternatives" in choice or "Plan trip to" in choice or "Suggest similar" in choice:
+            alt_dest = choice.split(" to ")[-1] if " to " in choice else random.choice(list(destination_kb.keys()))
+            self.current_destination = alt_dest
+            return self.plan_trip(alt_dest)
+        elif "Adjust budget" in choice or "Adjust my budget" in choice:
+            return {
+                "message": "Please enter a new budget amount (e.g., 'Set budget to 2000').",
+                "options": ["1. View current profile", "2. Cancel"],
+                "guidance": "Type your new budget or choose an option."
+            }
+        elif "Choose another destination" in choice or "List all available" in choice or "View available" in choice:
+            dests = list(destination_kb.keys())
+            return {
+                "message": f"Available destinations: {', '.join(dests)}. Which one interests you?",
+                "options": [f"{i+1}. Plan trip to {d}" for i, d in enumerate(dests)] + ["5. Go back"],
+                "guidance": "Type the number (e.g., 1 for Tokyo) or specify a destination."
+            }
+        elif "Cancel" in choice:
+            self.current_destination = None
+            return {
+                "message": "Trip planning cancelled. What else can I help with?",
+                "options": ["1. Plan a new trip", "2. Check profile"],
+                "guidance": "Type the number of your choice."
+            }
+        elif "Plan another trip" in choice or "Plan a trip" in choice:
+            self.current_destination = None
+            return {
+                "message": "Ready for a new trip. What destination are you thinking of?",
+                "options": ["1. List destinations", "2. Based on my history"],
+                "guidance": "Type 1 or describe your idea."
+            }
+        elif "View booking details" in choice:
+            if self.current_destination:
+                return {
+                    "message": f"Booking details: Destination {self.current_destination}, Reference {random.randint(1000,9999)}, Status: Confirmed.",
+                    "options": ["1. Modify booking", "2. Cancel booking", "3. Back"],
+                    "guidance": "Type the number of your choice."
+                }
+            else:
+                return {"message": "No booking found.", "options": [], "guidance": "Plan a trip first."}
+        elif "Update profile" in choice or "Check my profile" in choice or "View my profile" in choice:
+            return {
+                "message": f"Your profile: Budget ${self.budget}, Preferences: {self.preferences}, History: {self.history}.",
+                "options": ["1. Update budget", "2. Update preferences", "3. Back"],
+                "guidance": "Type the number of your choice (e.g., 1)."
+            }
+        elif "View trip history" in choice:
+            return {
+                "message": f"Your trip history: {self.history}. Would you like to plan a similar trip?",
+                "options": ["1. Yes, suggest one", "2. No, something new"],
+                "guidance": "Type 1 or 2."
+            }
+        elif "Compare with another" in choice:
+            return {
+                "message": "Which destination would you like to compare with?",
+                "options": ["1. List destinations", "2. Specify one"],
+                "guidance": "Type 1 or provide a name."
+            }
+        elif "Modify itinerary" in choice:
+            return {
+                "message": "What would you like to modify? (e.g., 'Add museums')",
+                "options": ["1. Add activities", "2. Change duration", "3. Back"],
+                "guidance": "Type your request or choose an option."
+            }
+        elif "Exit" in choice or "Go back" in choice:
+            return {"message": "Returning to main menu.", "options": [], "guidance": "Ask me anything."}
+        elif "Something else" in choice:
+            return {
+                "message": "What else can I help with?",
+                "options": ["1. General travel tips", "2. Currency exchange", "3. Back"],
+                "guidance": "Type the number or describe."
+            }
+        else:
+            return {
+                "message": "Option not fully implemented yet. Please try another.",
+                "options": self.last_response["options"],
+                "guidance": "Choose from the list."
+            }
+
+# Main interaction loop (text-based for Colab with enhanced guidance)
+agent = TravelAgent('user1')
+print("Hello! I'm your Travel Planner Agent. How can I assist with your trip? (Type 'goodbye' to exit)")
+while True:
+    user_input = input("You: ").strip()
+    if not user_input:
+        continue
+    
+    # Check if input is a number (option selection)
+    try:
+        option_num = int(user_input)
+        response = agent.handle_option(option_num)
+    except ValueError:
+        # Treat as new query
+        response = agent.process_query(user_input)
+    
+    agent.last_response = response  # Store for option handling
+    print(f"Agent: {response['message']}")
+    if response['options']:
+        for opt in response['options']:
+            print(f"  {opt}")
+    if response.get('guidance'):
+        print(f"Guidance: {response['guidance']}")
+    
+    if "goodbye" in response['message'].lower() or "exit" in response['message'].lower():
+        break
+
+# Close database connection
+conn.close()
